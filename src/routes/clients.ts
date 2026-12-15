@@ -1,14 +1,17 @@
 import { Router } from "express";
 import { asyncHandler } from "../middleware/errors";
 import { createClientSchema } from "../schemas";
+import { loadWithFallback } from "../services/persistence";
 import { createClient, listClients } from "../services/servicejoyClient";
+import type { Client } from "../types";
 
 export const clientsRouter = Router();
 
 clientsRouter.get(
   "/",
   asyncHandler(async (_req, res) => {
-    res.json({ clients: await listClients() });
+    const { items, stale, syncedAt } = await loadWithFallback<Client>("clients", listClients, true);
+    res.json({ clients: items, stale, syncedAt });
   }),
 );
 

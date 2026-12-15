@@ -12,6 +12,9 @@ const schema = z.object({
   SERVICEJOY_CLIENT_SECRET: z.string().trim().min(1, "SERVICEJOY_CLIENT_SECRET is required"),
   SERVICEJOY_ENABLE_STRIPE: z.string().optional(),
   SERVICEJOY_ENABLE_PAYPAL: z.string().optional(),
+  DATABASE_URL: z.string().trim().optional(),
+  BACKUP_INTERVAL_MIN: z.coerce.number().min(1).max(60).default(3),
+  RESTORE_INTERVAL_MIN: z.coerce.number().min(1).max(60).default(4),
   ADMIN_USERNAME: z.string().trim().min(3, "ADMIN_USERNAME must be at least 3 characters").default("admin"),
   ADMIN_PASSWORD: z.string().min(10, "ADMIN_PASSWORD must be at least 10 characters"),
   SESSION_SECRET: z.string().min(24, "SESSION_SECRET must be at least 24 characters (use a long random string)"),
@@ -56,6 +59,8 @@ export const config = {
     stripe: (env.SERVICEJOY_ENABLE_STRIPE ?? "true").toLowerCase() !== "false",
     paypal: (env.SERVICEJOY_ENABLE_PAYPAL ?? "false").toLowerCase() === "true",
   },
+  database: { url: env.DATABASE_URL ?? "" },
+  sync: { backupMin: env.BACKUP_INTERVAL_MIN, restoreMin: env.RESTORE_INTERVAL_MIN },
   admin: {
     username: env.ADMIN_USERNAME,
     password: env.ADMIN_PASSWORD,

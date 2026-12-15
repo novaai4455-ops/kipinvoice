@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidPaypalAccount } from "./utils/paypal";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the format YYYY-MM-DD");
 
@@ -26,6 +27,14 @@ export const sendInvoiceSchema = z
     notes: z.string().trim().max(2000).optional().default(""),
     lineItems: z.array(lineItemSchema).min(1, "Add at least one line item").max(100),
     paymentMethods: z.object({ paypal: z.boolean(), stripe: z.boolean() }).optional(),
+    clientPortal: z.boolean().optional().default(false),
+    paypalAccount: z
+      .string()
+      .trim()
+      .max(254)
+      .optional()
+      .transform((v) => (v ? v : undefined))
+      .refine((v) => v === undefined || isValidPaypalAccount(v), "Enter a valid PayPal email address or PayPal.Me username"),
   })
   .refine((v) => v.dueDate >= v.issueDate, { path: ["dueDate"], message: "Due date cannot be before the issue date" });
 
@@ -41,6 +50,8 @@ export const listPaymentsQuerySchema = z.object({
   from: isoDate.optional(),
   to: isoDate.optional(),
 });
+
+export const clearDataSchema = z.object({ confirm: z.literal("CLEAR") });
 
 export const changeStateSchema = z.object({
   state: z.enum(["archive", "delete", "restore"]),

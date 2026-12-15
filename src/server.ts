@@ -8,8 +8,10 @@ import { errorHandler, notFound } from "./middleware/errors";
 import { requireAuth } from "./middleware/auth";
 import { authRouter } from "./routes/auth";
 import { clientsRouter } from "./routes/clients";
+import { dataRouter } from "./routes/data";
 import { invoicesRouter } from "./routes/invoices";
 import { paymentsRouter } from "./routes/payments";
+import { startSync, stopSync } from "./services/persistence";
 
 const app = express();
 
@@ -56,6 +58,7 @@ app.get("/health", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/clients", requireAuth, clientsRouter);
 app.use("/api/payments", requireAuth, paymentsRouter);
+app.use("/api/data", requireAuth, dataRouter);
 app.use("/api/invoices", requireAuth, invoicesRouter);
 
 // Admin panel: pre-built files in backend/public/admin, served at /admin/ and also at the site root.
@@ -74,10 +77,12 @@ if (!adminInfo.indexPresent) {
 
 const server = app.listen(config.port, "0.0.0.0", () => {
   console.log(`API listening on 0.0.0.0:${config.port} (${config.nodeEnv})`);
+  void startSync(); // restore from Neon, then back up every 3 min / restore every 4 min
 });
 
 function shutdown(signal: string) {
   console.log(`${signal} received, closing server`);
+  void stopSync();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), 10_000).unref();
 }

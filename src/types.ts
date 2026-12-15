@@ -21,12 +21,15 @@ export interface Invoice {
   amountPaid: number;
   status: InvoiceStatus;
   paymentLink: string;
+  directLink: string;
 }
 
 export interface SendInvoiceResult {
   invoiceId: string;
   invoiceNumber: string;
   paymentLink: string;
+  directLink: string;
+  clientPortal: boolean;
   emailedTo: string;
   currency: string;
   total: number;

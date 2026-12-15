@@ -4,6 +4,7 @@ import { z } from "zod";
 import { asyncHandler } from "../middleware/errors";
 import { requireAuth } from "../middleware/auth";
 import { config } from "../config";
+import { getPref } from "../services/persistence";
 import { checkCredentials, issueToken } from "../services/session";
 import { runDiagnostics } from "../services/servicejoyClient";
 
@@ -55,5 +56,6 @@ authRouter.get("/settings", requireAuth, (_req, res) => {
   res.json({
     payments: { paypal: config.servicejoy.paypal, stripe: config.servicejoy.stripe },
     servicejoyUrl: config.servicejoy.baseUrl,
+    paypalAccount: getPref("paypalAccount"),
   });
 });

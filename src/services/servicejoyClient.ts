@@ -152,6 +152,7 @@ function normalizeInvoice(o: Obj): RawInvoice {
     amountPaid,
     outstanding,
     paymentLink: asString(pick(o, "payment_link", "paymentLink", "payment_url", "paymentUrl")),
+    directLink: "",
     state: asString(pick(o, "status", "state")).toLowerCase(),
   };
 }
@@ -253,6 +254,8 @@ export async function submitInvoice(input: SendInvoiceInput): Promise<SendInvoic
             last_name: person.last || undefined,
             email: input.client.email,
             mobile_phone: input.client.phone || undefined,
+            // Lets the client sign in to the Servicejoy client portal to view and pay invoices.
+            ...(input.clientPortal ? { enable_login: true } : {}),
           },
         ],
       },
@@ -282,6 +285,8 @@ export async function submitInvoice(input: SendInvoiceInput): Promise<SendInvoic
     invoiceId: asString(pick(o, "invoice_id", "invoiceId", "id")),
     invoiceNumber: asString(pick(o, "invoice_number", "invoiceNumber", "number")) || input.invoiceNumber || "",
     paymentLink: asString(pick(root, "payment_link", "paymentLink", "payment_url")),
+    directLink: "",
+    clientPortal: input.clientPortal,
     emailedTo: input.client.email,
     currency: input.currency,
     total: asNumber(pick(o, "total"), computed) || computed,

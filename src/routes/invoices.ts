@@ -2,7 +2,10 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { AppError, asyncHandler } from "../middleware/errors";
 import { changeStateSchema, listInvoicesQuerySchema, sendInvoiceSchema } from "../schemas";
+import { applyLinks, loadWithFallback, saveLink, setPref } from "../services/persistence";
 import { changeInvoiceState, listInvoices, submitInvoice } from "../services/servicejoyClient";
+import type { Invoice } from "../types";
+import { buildDirectPaypalLink } from "../utils/paypal";
 
 export const invoicesRouter = Router();
 
@@ -18,7 +21,9 @@ invoicesRouter.get(
   "/",
   asyncHandler(async (req, res) => {
     const filters = listInvoicesQuerySchema.parse(req.query);
-    res.json({ invoices: await listInvoices(filters) });
+    const cacheable = !filters.from && !filters.to && !filters.invoiceNumber && !filters.clientName;
+    const { items, stale, syncedAt } = await loadWithFallback<Invoice>("invoices", () => listInvoices(filters), cacheable);
+    res.json({ invoices: applyLinks(items), stale, syncedAt });
   }),
 );
 
@@ -27,7 +32,25 @@ invoicesRouter.post(
   createLimiter,
   asyncHandler(async (req, res) => {
     const input = sendInvoiceSchema.parse(req.body);
-    const result = await submitInvoice(input);
+    const created = await submitInvoice(input);
+    const directLink = input.paypalAccount
+      ? buildDirectPaypalLink(input.paypalAccount, created.total, created.currency, created.invoiceNumber)
+      : "";
+    const result = { ...created, directLink };
+
+    // Keep the share links so they can be copied again later (stored in Neon when configured).
+    await saveLink({
+      invoiceNumber: result.invoiceNumber,
+      invoiceId: result.invoiceId,
+      clientName: input.client.name,
+      clientEmail: input.client.email,
+      currency: result.currency,
+      total: result.total,
+      paymentLink: result.paymentLink,
+      directLink,
+    });
+    if (input.paypalAccount) await setPref("paypalAccount", input.paypalAccount);
+
     res.status(201).json({ result });
   }),
 );
