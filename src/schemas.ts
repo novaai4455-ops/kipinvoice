@@ -25,6 +25,7 @@ export const sendInvoiceSchema = z
     currency: z.string().trim().length(3, "Use a 3-letter currency code").transform((s) => s.toUpperCase()),
     notes: z.string().trim().max(2000).optional().default(""),
     lineItems: z.array(lineItemSchema).min(1, "Add at least one line item").max(100),
+    paymentMethods: z.object({ paypal: z.boolean(), stripe: z.boolean() }).optional(),
   })
   .refine((v) => v.dueDate >= v.issueDate, { path: ["dueDate"], message: "Due date cannot be before the issue date" });
 
@@ -34,6 +35,11 @@ export const createClientSchema = z.object({
   email: z.string().trim().email("Enter a valid email address").max(254),
   phone: z.string().trim().max(40).optional().default(""),
   enableLogin: z.boolean().optional().default(false),
+});
+
+export const listPaymentsQuerySchema = z.object({
+  from: isoDate.optional(),
+  to: isoDate.optional(),
 });
 
 export const changeStateSchema = z.object({
@@ -50,4 +56,5 @@ export const listInvoicesQuerySchema = z.object({
 export type SendInvoiceInput = z.infer<typeof sendInvoiceSchema>;
 export type CreateClientInput = z.infer<typeof createClientSchema>;
 export type ChangeStateInput = z.infer<typeof changeStateSchema>;
+export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
 export type ListInvoicesQuery = z.infer<typeof listInvoicesQuerySchema>;

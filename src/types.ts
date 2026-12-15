@@ -4,6 +4,7 @@ export interface Client {
   id: string;
   name: string;
   email: string;
+  contactName: string;
   phone: string;
   enableLogin: boolean;
 }
@@ -29,4 +30,20 @@ export interface SendInvoiceResult {
   emailedTo: string;
   currency: string;
   total: number;
+}
+
+export interface Payment {
+  id: string;
+  invoiceNumber: string;
+  client: string;
+  email: string;
+  amount: number;
+  currency: string;
+  method: string;
+  date: string;
+}
+
+export interface PaymentMethods {
+  paypal: boolean;
+  stripe: boolean;
 }

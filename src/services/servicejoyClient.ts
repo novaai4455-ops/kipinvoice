@@ -10,8 +10,8 @@
  */
 import { config } from "../config";
 import { ServicejoyError } from "../middleware/errors";
-import type { ChangeStateInput, CreateClientInput, ListInvoicesQuery, SendInvoiceInput } from "../schemas";
-import type { Client, Invoice, InvoiceStatus, SendInvoiceResult } from "../types";
+import type { ChangeStateInput, CreateClientInput, ListInvoicesQuery, ListPaymentsQuery, SendInvoiceInput } from "../schemas";
+import type { Client, Invoice, InvoiceStatus, Payment, SendInvoiceResult } from "../types";
 import { getAccessToken, invalidateToken } from "./servicejoyAuth";
 import {
   Obj, asBool, asDate, asNumber, asString, extractList, isObj, pick, round2, splitName, toServicejoyDate,
@@ -88,6 +88,7 @@ export function normalizeClient(o: Obj): Client {
     id: asString(pick(o, "client_org_id", "clientOrgId", "id", "client_id")),
     name: asString(pick(o, "name", "client_name", "company_name")),
     email: asString(pick(primary, "email")) || asString(pick(o, "email")),
+    contactName: `${asString(pick(primary, "first_name", "firstName"))} ${asString(pick(primary, "last_name", "lastName"))}`.trim(),
     phone: asString(pick(primary, "mobile_phone", "mobilePhone")) || asString(pick(o, "phone")),
     enableLogin: asBool(pick(primary, "enable_login", "enableLogin")),
   };
@@ -121,7 +122,7 @@ export async function createClient(input: CreateClientInput): Promise<Client> {
   // If Servicejoy replies with an empty body, echo what we sent so the UI still updates.
   return created.name
     ? created
-    : { id: created.id, name: input.name, email: input.email, phone: input.phone, enableLogin: input.enableLogin };
+    : { id: created.id, name: input.name, email: input.email, contactName: input.contactName, phone: input.phone, enableLogin: input.enableLogin };
 }
 
 /* ------------------------------ Invoices ------------------------------ */
@@ -163,6 +164,27 @@ function deriveStatus(inv: RawInvoice, paid: number): InvoiceStatus {
   if (/draft/.test(inv.state)) return "Draft";
   if (inv.dueDate && inv.dueDate < new Date().toISOString().slice(0, 10)) return "Overdue";
   return "Sent";
+}
+
+function normalizePayment(o: Obj): Payment {
+  return {
+    id: asString(pick(o, "paymentId", "payment_id", "id")),
+    invoiceNumber: asString(pick(o, "invoice", "invoice_number", "invoiceNumber")),
+    client: asString(pick(o, "client", "client_name")),
+    email: asString(pick(o, "email")),
+    amount: asNumber(pick(o, "amount", "paid_amount")),
+    currency: asString(pick(o, "currency"), "USD").toUpperCase(),
+    method: asString(pick(o, "paymentMethod", "payment_method", "method")),
+    date: asDate(pick(o, "date", "payment_date", "created_at")),
+  };
+}
+
+// GET /api/Payments?start&end
+export async function listPayments(filters: ListPaymentsQuery): Promise<Payment[]> {
+  const data = await request("GET", "/api/Payments", { query: { start: filters.from, end: filters.to } });
+  return extractList(data)
+    .map(normalizePayment)
+    .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 
 /** Sum of payments keyed by invoice number (Payments return the invoice NUMBER in `invoice`). */
@@ -240,8 +262,8 @@ export async function submitInvoice(input: SendInvoiceInput): Promise<SendInvoic
         invoice_date: toServicejoyDate(input.issueDate),
         invoice_due: toServicejoyDate(input.dueDate),
         notes: input.notes || undefined,
-        stripe: config.servicejoy.stripe,
-        paypal: config.servicejoy.paypal,
+        stripe: input.paymentMethods?.stripe ?? config.servicejoy.stripe,
+        paypal: input.paymentMethods?.paypal ?? config.servicejoy.paypal,
         invoiceLines: input.lineItems.map((li) => ({
           item_title: li.description,
           cost: li.unitPrice,
